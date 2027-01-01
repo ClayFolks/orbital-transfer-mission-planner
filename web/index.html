@@ -1,0 +1,134 @@
+<!doctype html>
+<!-- Made by Farbod Yekta. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Orbital Transfer &amp; Delta-V Mission Planner · ClayFolks</title>
+  <meta name="description" content="Astrodynamics mission studio with animated Keplerian orbits, Hohmann, bi-elliptic and plane-change delta-v, Lambert porkchop contours and multi-stage rocket sizing.">
+  <meta name="theme-color" content="#070b12">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    .orbit { height: 520px; }
+    .smallplot { height: 280px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .chips button { background: #0a111b; color: var(--text); border: 1px solid var(--line); border-radius: 999px; padding: 7px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+    .chips button.active { border-color: var(--gold); color: var(--gold-2); background: rgba(212,175,95,.12); }
+    .readout { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
+    .readout div { background: rgba(0,0,0,.22); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+    .readout span { display: block; font-size: 11px; color: var(--muted); letter-spacing: .04em; text-transform: uppercase; }
+    .readout strong { font-size: 18px; color: var(--gold-2); font-weight: 600; }
+    .pro-tag { font-size: 10px; letter-spacing: .12em; font-weight: 700; color: #fff; background: linear-gradient(135deg,#6366f1,#8b5cf6); padding: 3px 7px; border-radius: 999px; }
+    .pro-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .btn { background: #101a28; color: var(--text); border: 1px solid var(--line); border-radius: 9px; padding: 8px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+    .btn.primary { background: linear-gradient(180deg, #1d4f73, #153a57); border-color: #3d7ea6; }
+    .btn.small { padding: 5px 9px; font-size: 12px; }
+    .plots2 { display: grid; grid-template-columns: 1.2fr .8fr; gap: 14px; }
+    table.data input { padding: 5px 6px; font-size: 13px; }
+    .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .tabs button { background: #0a111b; color: var(--muted); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; cursor: pointer; font: inherit; font-size: 13px; }
+    .tabs button.active { color: var(--gold-2); border-color: var(--gold); }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="icons/icon.svg" alt="" class="brand-icon">
+      <div>
+        <p class="eyebrow">ClayFolks · Astrodynamics &amp; Mission Design Studio</p>
+        <h1>Orbital Transfer &amp; Delta-V Mission Planner</h1>
+      </div>
+    </div>
+    <div id="pro-slot" class="pro-slot"></div>
+  </header>
+
+  <main class="layout">
+    <div class="col">
+      <section class="panel">
+        <div class="panel-head">
+          <div>
+            <h2 id="mission-title">Earth → Mars Hohmann</h2>
+            <p class="muted" id="mission-note">Patched-conic trajectory · Keplerian propagation · departure and arrival burns</p>
+          </div>
+          <div class="row" style="margin:0">
+            <button type="button" class="btn primary" id="play">Pause</button>
+            <button type="button" class="btn" id="reset">Reset</button>
+            <label class="inline">Time warp <select id="warp"><option value="1">1×</option><option value="5">5×</option><option value="20" selected>20×</option><option value="80">80×</option></select></label>
+            <label class="inline">Zoom <select id="zoom"><option value="0.6">0.6×</option><option value="1" selected>1×</option><option value="1.6">1.6×</option><option value="2.5">2.5×</option></select></label>
+          </div>
+        </div>
+        <canvas id="orbit" class="plot orbit" aria-label="Animated orbit trajectory"></canvas>
+        <div class="legend"><span><i style="background:#5aa9ff"></i>Departure orbit</span><span><i style="background:#e07a5f"></i>Arrival orbit</span><span><i style="background:#f1d28a"></i>Transfer ellipse</span><span><i style="background:#7dffb0"></i>Burn vectors</span><span class="muted" id="clock">Day 0</span></div>
+        <div class="readout six">
+          <div><span>Departure Δv</span><strong id="r-dv1">—</strong></div>
+          <div><span>Arrival Δv</span><strong id="r-dv2">—</strong></div>
+          <div><span>Total Δv</span><strong id="r-dvt">—</strong></div>
+          <div><span>Time of flight</span><strong id="r-tof">—</strong></div>
+          <div><span>Launch C₃</span><strong id="r-c3">—</strong></div>
+          <div><span>Phase angle</span><strong id="r-phase">—</strong></div>
+        </div>
+      </section>
+
+      <section class="panel pro-block" data-pro>
+        <div class="panel-head">
+          <div><h2>Lambert Porkchop · Launch C₃ <span class="pro-tag">PRO</span></h2><p class="muted">Universal-variable Lambert solutions over departure date and time of flight. Contours show departure C₃ (km²/s²).</p></div>
+          <label class="inline">Target <select id="pork-target"><option value="mars">Mars</option><option value="venus">Venus</option><option value="jupiter">Jupiter</option></select></label>
+        </div>
+        <canvas id="pork" class="plot smallplot" aria-label="Porkchop contour plot"></canvas>
+        <p class="muted" id="pork-note"></p>
+      </section>
+    </div>
+
+    <aside class="side">
+      <section class="panel">
+        <h2>Mission Presets</h2>
+        <div id="missions" class="chips"></div>
+        <p class="note">Free preview includes the Earth → Mars Hohmann transfer. Venus, GEO, Jupiter gravity-assist and lunar free-return missions are Pro.</p>
+      </section>
+
+      <section class="panel">
+        <div class="pro-head"><h2>Transfer Calculators</h2></div>
+        <div class="tabs" id="calc-tabs">
+          <button type="button" data-calc="hohmann" class="active">Hohmann</button>
+          <button type="button" data-calc="bielliptic">Bi-elliptic</button>
+          <button type="button" data-calc="plane">Plane change</button>
+        </div>
+        <div class="grid2">
+          <label>Initial radius r₁ (km)<input type="number" id="r1" value="149597871" step="1000"></label>
+          <label>Final radius r₂ (km)<input type="number" id="r2" value="227939366" step="1000"></label>
+          <label>Bi-elliptic apoapsis r_b (km)<input type="number" id="rb" value="600000000" step="1000"></label>
+          <label>Plane change Δi (deg)<input type="number" id="di" value="28.5" step="0.1"></label>
+        </div>
+        <div class="readout" id="calc-out"></div>
+      </section>
+
+      <section class="panel pro-block" data-pro>
+        <div class="pro-head"><h2>Multi-Stage Rocket Equation <span class="pro-tag">PRO</span></h2><button type="button" class="btn small" id="add-stage">+ Stage</button></div>
+        <label>Payload mass (kg)<input type="number" id="payload" value="8000" step="100"></label>
+        <table class="data" id="stages"><thead><tr><th>Stage</th><th>Dry kg</th><th>Propellant kg</th><th>Isp s</th><th></th></tr></thead><tbody></tbody></table>
+        <div class="readout" id="stage-out"></div>
+        <p class="note">Tsiolkovsky: Δv = Isp · g₀ · ln(m₀ / m_f), with g₀ = 9.80665 m/s². Stages burn in order and drop their dry mass before the next ignition.</p>
+      </section>
+
+      <section class="panel pro-block" data-pro>
+        <div class="pro-head"><h2>Mission Telemetry Export <span class="pro-tag">PRO</span></h2></div>
+        <p class="muted">Export the selected mission, transfer burns, phase angle and staging summary.</p>
+        <div class="row">
+          <button type="button" class="btn" id="export-json">Export JSON</button>
+          <button type="button" class="btn" id="export-csv">Export CSV</button>
+          <button type="button" class="btn small pro-unlock-inline">Unlock Pro</button>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <footer class="footer">Copyright (c) 2026 ClayFolks · Runs offline in your browser · Patched-conic model for education and preliminary mission design.</footer>
+  <div id="toast" class="toast" role="status"></div>
+  <script src="license-core.js"></script>
+  <script src="pro-gate.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+[package]
+name = "orbital_transfer_core"
+version = "1.0.0"
+edition = "2021"
+description = "Orbital mechanics, Hohmann, bi-elliptic, plane-change and Tsiolkovsky solvers"
+license = "MIT"
+
+[dependencies]

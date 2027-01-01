@@ -1,0 +1,12 @@
+node_modules/
+*.log
+.DS_Store
+__pycache__/
+private/
+core/target/
+keys.txt
+*keys.txt
+*.pdf
+ui_preview.png
+.env
+.env.*
